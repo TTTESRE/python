@@ -67,8 +67,11 @@ class CMakeBuildExt(build_ext):
             print(result.stderr, file=sys.stderr)
             raise RuntimeError("CMake build failed")
 
-        pkg_dir = os.path.join(script_dir, "opencl_ocl")
+        # Fixed target copy logic to place the .so directly into the wheel directory
+        pkg_dir = self.get_ext_fullpath("opencl_ocl")
+        pkg_dir = os.path.dirname(pkg_dir)
         os.makedirs(pkg_dir, exist_ok=True)
+        
         so_pattern = os.path.join(build_dir, "opencl_ocl*.so")
         so_files = glob.glob(so_pattern)
         if not so_files:
@@ -87,8 +90,11 @@ setup(
     author="tttesre",
     author_email="ttes2@proton.me",
     packages=find_packages(include=["opencl_ocl"]),
+    # CRITICAL FIX 1: Pass a placeholder Extension so setuptools activates build_ext
+    ext_modules=[Extension("opencl_ocl.opencl_ocl", sources=[])],
     package_data={"opencl_ocl": ["*.so"]},
     cmdclass={"build_ext": CMakeBuildExt, **({"bdist_wheel": bdist_wheel} if bdist_wheel else {})},
     python_requires=">=3.10",
     install_requires=["torch>=2.0"],
 )
+
