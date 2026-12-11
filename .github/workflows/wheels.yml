@@ -1,0 +1,113 @@
+name: Build manylinux wheels
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+env:
+  LIBTORCH_URL: "https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
+  LIBTORCH_ZIP: "libtorch-cxx11-abi-shared-with-deps-2.6.0+cpu.zip"
+  LIBTORCH_VERSION: "2.6.0"
+
+jobs:
+  build_wheels:
+    name: Build wheels on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache LibTorch zip
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LIBTORCH_ZIP }}
+          key: libtorch-cxx11-abi-shared-with-deps-2.6.0+cpu-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Download and unzip LibTorch 2.6.0+cpu
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f libtorch/share/cmake/Torch/TorchConfig.cmake ]; then
+            if [ ! -f "$LIBTORCH_ZIP" ]; then
+              curl -L --fail --retry 3 --retry-delay 5 -o "$LIBTORCH_ZIP" "$LIBTORCH_URL"
+            fi
+            rm -rf libtorch
+            unzip -q -o "$LIBTORCH_ZIP"
+          fi
+          test -f libtorch/share/cmake/Torch/TorchConfig.cmake
+          test -f libtorch/lib/libtorch.so
+          test -f libtorch/lib/libtorch_cpu.so
+          echo "LIBTORCH=$PWD/libtorch" >> "$GITHUB_ENV"
+          echo "Using LibTorch at $PWD/libtorch:"
+          ls "$PWD/libtorch"
+          du -sh libtorch "$LIBTORCH_ZIP" || true
+
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v2.22.0
+        env:
+          CIBW_BUILD: "cp310-* cp311-* cp312-*"
+          CIBW_SKIP: "pp* *-musllinux_* *-manylinux_i686"
+          CIBW_ARCHS_LINUX: "x86_64"
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_ENVIRONMENT_LINUX: "LIBTORCH=/project/libtorch"
+          CIBW_BEFORE_ALL_LINUX: |
+            cd /project 2>/dev/null || true
+            (dnf install -y ocl-icd ocl-icd-devel cmake curl unzip || yum install -y ocl-icd ocl-icd-devel cmake curl unzip || microdnf install -y ocl-icd ocl-icd-devel cmake curl unzip || true)
+            if [ ! -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake ]; then
+              curl -L --fail --retry 3 --retry-delay 5 -o /tmp/libtorch.zip "https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
+              rm -rf /project/libtorch /tmp/libtorch-extract
+              mkdir -p /tmp/libtorch-extract
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -q -o /tmp/libtorch.zip -d /tmp/libtorch-extract
+              else
+                python3 -m zipfile -e /tmp/libtorch.zip /tmp/libtorch-extract || python -m zipfile -e /tmp/libtorch.zip /tmp/libtorch-extract
+              fi
+              cp -a /tmp/libtorch-extract/libtorch /project/libtorch
+            fi
+            test -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake
+            ls /project/libtorch
+          CIBW_BEFORE_BUILD: |
+            pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
+            pip install pybind11 cmake ninja
+            export LIBTORCH=/project/libtorch
+            if [ ! -f "$LIBTORCH/share/cmake/Torch/TorchConfig.cmake" ]; then
+              curl -L --fail --retry 3 --retry-delay 5 -o /tmp/libtorch.zip "https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
+              rm -rf /project/libtorch /tmp/libtorch-extract
+              mkdir -p /tmp/libtorch-extract
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -q -o /tmp/libtorch.zip -d /tmp/libtorch-extract
+              else
+                python -m zipfile -e /tmp/libtorch.zip /tmp/libtorch-extract
+              fi
+              cp -a /tmp/libtorch-extract/libtorch /project/libtorch
+            fi
+            test -f "$LIBTORCH/share/cmake/Torch/TorchConfig.cmake"
+            test -f "$LIBTORCH/lib/libtorch.so"
+            python setup_ocl.py
+          CIBW_BUILD_VERBOSITY: 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels
+          path: ./wheelhouse/*.whl
+
+  upload_pypi:
+    needs: [build_wheels]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
