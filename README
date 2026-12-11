@@ -1,0 +1,128 @@
+# BipedalWalker OpenCL PPO Trainer
+
+> **Note:** This repository may be named `python` , but it is **NOT** a fork of the Python programming language. It is a standalone project containing an OpenCL-accelerated PPO trainer for the BipedalWalker-v3 Gymnasium environment, plus custom OpenCL kernels for neural network operations , Though text_trainer.py and setup_ocl.py needs Python, The text_trainer.py and dashboard*.py are test for testing the kernel the main project is opencl_ocl.cc.
+
+## How to Install If you have archlinux
+
+```bash
+pip install opencl-ocl
+```
+
+or if you use uv
+
+```bash
+uv pip install opencl-ocl
+```
+## How to Install if you have non-archlinux
+```bash
+git clone github.com/tttesre/python
+cd python
+python setup_ocl.py && python setup.py bdist_wheel
+pip install $(find . | grep opencl*.whl)
+**Note:** The published package on PyPI is a source distribution (sdist). It requires:
+- Python 3.10+
+- PyTorch >= 2.0 (`pip install torch` before or alongside `opencl-ocl`)
+- OpenCL ICD loader/runtime for GPU acceleration (CPU/ATen fallback always works)
+
+For Linux x86_64, a pre-built wheel is also available on PyPI. For other platforms, the sdist will build from source on install.
+
+## What this is
+
+- PPO trainer for `BipedalWalker-v3` with a custom laser hazard wrapper
+- OpenCL acceleration for neural network forward/backward passes via `libtorch` tensors
+- Tiled SGEMM kernel adapted from [dlprimitives](https://github.com/artyom-beilis/dlprimitives) (MIT License, Artyom Beilis)
+- Optional pygame rendering + ffmpeg video recording
+- Config-driven hyperparameters (`config.yaml`)
+- Optional `SyncVectorEnv` parallel environments
+- CSV + TensorBoard logging
+- Live web dashboard (`dashboard_server.py`) via Flask + SSE
+- OpenCL cache limits configurable via `opencl:` section in `config.yaml`
+- Per-update memory logging and dashboard cache stats
+- Automatic fallback to PyTorch CPU (ATen) if OpenCL is unavailable
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `text_trainer.py` | Main training / inference loop, PPO agent, LaserHazardWrapper, OpenCL dispatch, atomic live stats writer |
+| `dashboard_server.py` | Flask + SSE server for live browser dashboard |
+| `templates/dashboard.html` | Single-page dashboard UI |
+| `opencl_ocl.cc` | OpenCL kernels (tiled SGEMM, fused Linear+ReLU/Tanh, ReLU/Tanh, backward) + pybind11 |
+| `setup_ocl.py` | Builds the OpenCL extension with CMake + libtorch |
+| `CMakeLists.txt` | CMake config (Torch, torch_python, OpenCL, pybind11) |
+| `config.yaml` | Hyperparameters (episodes, lr, laser, hidden, num_envs, compute_chain, dashboard…) |
+| `fixer.cc` | Forces pygame `display.flip()` + `event.pump()` via GDB every 33ms |
+| `fixer_opencl.cc` | Validates OpenCL vs CPU every 1s; calls `cleanup()` on mismatch |
+| `best_walker.pt` / `walker_checkpoint.pt` | Saved policy/value checkpoints |
+| `training_log.csv` | Per-episode reward / steps / laser_speed / best |
+
+## Build
+
+```bash
+python setup_ocl.py
+```
+
+This builds `opencl_ocl/opencl_ocl.cpython-312-x86_64-linux-gnu.so` (or similar for your Python version).
+
+## Train
+
+```bash
+python text_trainer.py --train
+```
+
+## Live dashboard
+
+```bash
+# terminal 1
+python text_trainer.py --train
+
+# terminal 2
+python dashboard_server.py
+
+# browser
+http://127.0.0.1:8080
+```
+
+## Run inference
+
+```bash
+python text_trainer.py --run
+```
+
+## Build a wheel locally
+
+```bash
+python setup.py bdist_wheel
+```
+
+This produces a platform-specific wheel in `dist/`, e.g. `opencl_ocl-0.1.1-cp312-cp312-linux_x86_64.whl`. This wheel is built for the local Linux x86_64 platform and may not be portable to other Linux distributions.
+
+For true manylinux-compatible wheels that work across Linux distributions, the project uses GitHub Actions with cibuildwheel. Push a tag `v*` to trigger the workflow.
+
+## Requirements
+
+- Python 3.10+
+- PyTorch >= 2.0 with libtorch
+- OpenCL SDK / ICD (for GPU acceleration; CPU fallback always works)
+- pybind11
+- gymnasium, pygame, numpy, pyyaml, psutil, flask
+
+## Building from source
+
+```bash
+# Install build dependencies
+pip install cmake pybind11 setuptools wheel
+
+# Build the extension
+python setup_ocl.py
+
+# Or build a wheel
+python setup.py bdist_wheel
+```
+
+## PyPI
+
+- Package: https://pypi.org/project/opencl-ocl/
+- Source: https://github.com/TTTESRE/python
+- Install: `pip install opencl-ocl`
+- Note: The PyPI package is currently a source distribution (sdist). It will build from source on install. A manylinux wheel is produced automatically by the GitHub Actions workflow on tags.
