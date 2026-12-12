@@ -42,6 +42,7 @@ archs = ["x86_64"]
 skip = "pp* *-musllinux_*"
 
 [tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux2014"
 before-all = """
 dnf install -y ocl-icd ocl-icd-devel cmake curl unzip || yum install -y ocl-icd ocl-icd-devel cmake curl unzip || microdnf install -y ocl-icd ocl-icd-devel cmake curl unzip || true
 if [ ! -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake ]; then

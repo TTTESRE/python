@@ -30,4 +30,4 @@ endif()
 
 pybind11_add_module(opencl_ocl opencl_ocl.cc)
 target_link_libraries(opencl_ocl PRIVATE torch ${TORCH_PYTHON_LIBRARY} OpenCL::OpenCL)
-target_compile_options(opencl_ocl PRIVATE -O3 -march=native -std=c++17)
+target_compile_options(opencl_ocl PRIVATE -O3 -march=x86-64 -mtune=generic -std=c++17)

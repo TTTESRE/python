@@ -54,7 +54,7 @@ jobs:
           CIBW_BUILD: "cp310-* cp311-* cp312-*"
           CIBW_SKIP: "pp* *-musllinux_* *-manylinux_i686"
           CIBW_ARCHS_LINUX: "x86_64"
-          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
           CIBW_ENVIRONMENT_LINUX: "LIBTORCH=/project/libtorch"
           CIBW_BEFORE_ALL_LINUX: |
             cd /project 2>/dev/null || true
@@ -73,6 +73,7 @@ jobs:
             test -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake
             ls /project/libtorch
           CIBW_BEFORE_BUILD: |
+            rm -rf build dist opencl_ocl/*.so
             pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
             pip install pybind11 cmake ninja
             export LIBTORCH=/project/libtorch
