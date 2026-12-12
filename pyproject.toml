@@ -7,7 +7,7 @@ name = "opencl-ocl"
 version = "0.1.1"
 description = "OpenCL acceleration for PyTorch neural network operations via libtorch tensors"
 readme = "README"
-license = "MIT"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [
     {name = "tttesre", email = "ttes2@proton.me"},
