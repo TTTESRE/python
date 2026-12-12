@@ -11,6 +11,16 @@ from pathlib import Path
 
 def find_libtorch():
     script_dir = os.path.dirname(os.path.abspath(__file__))
+
+    def has_torch_config(path):
+        if not path:
+            return False
+        candidates = (
+            os.path.join(path, "share", "cmake", "Torch", "TorchConfig.cmake"),
+            os.path.join(path, "Torch", "TorchConfig.cmake"),
+        )
+        return any(os.path.isfile(candidate) for candidate in candidates)
+
     common_paths = [
         os.environ.get("LIBTORCH", ""),
         os.path.join(script_dir, "libtorch"),
@@ -28,12 +38,12 @@ def find_libtorch():
         if not os.path.isabs(path):
             path = os.path.join(script_dir, path)
         path = os.path.normpath(path)
-        if os.path.isfile(os.path.join(path, "share", "cmake", "Torch", "TorchConfig.cmake")):
+        if has_torch_config(path):
             return path
     try:
         import torch
         torch_path = torch.utils.cmake_prefix_path
-        if os.path.isfile(os.path.join(torch_path, "share", "cmake", "Torch", "TorchConfig.cmake")):
+        if has_torch_config(torch_path):
             return torch_path
     except Exception:
         pass

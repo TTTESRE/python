@@ -33,8 +33,14 @@ class CMakeBuildExt(build_ext):
             pybind11_cmake = "/usr/lib/cmake/pybind11"
 
         def _has_torch_config(path):
-            return bool(path) and os.path.isfile(
-                os.path.join(path, "share", "cmake", "Torch", "TorchConfig.cmake")
+            if not path:
+                return False
+            return any(
+                os.path.isfile(candidate)
+                for candidate in (
+                    os.path.join(path, "share", "cmake", "Torch", "TorchConfig.cmake"),
+                    os.path.join(path, "Torch", "TorchConfig.cmake"),
+                )
             )
 
         def _resolve(path):
