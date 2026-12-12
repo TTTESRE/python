@@ -55,6 +55,7 @@ jobs:
           CIBW_SKIP: "pp* *-musllinux_* *-manylinux_i686"
           CIBW_ARCHS_LINUX: "x86_64"
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: "auditwheel -v show {wheel} || true; auditwheel repair -w {dest_dir} {wheel}"
           CIBW_ENVIRONMENT_LINUX: "LIBTORCH=/project/libtorch"
           CIBW_BEFORE_ALL_LINUX: |
             cd /project 2>/dev/null || true
