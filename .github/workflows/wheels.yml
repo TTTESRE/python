@@ -25,6 +25,7 @@ jobs:
           CIBW_SKIP: "pp* *-musllinux_* *-manylinux_i686"
           CIBW_ARCHS_LINUX: "x86_64"
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
+          CIBW_BUILD_FRONTEND: "pip; args: --no-build-isolation"
           CIBW_REPAIR_WHEEL_COMMAND_LINUX: "auditwheel repair --exclude 'libtorch.*' --exclude 'libc10.*' --exclude 'libshm.*' --exclude 'libgomp.*' -w {dest_dir} {wheel}"
           CIBW_BEFORE_ALL_LINUX: |
             (dnf install -y ocl-icd ocl-icd-devel cmake curl unzip || yum install -y ocl-icd ocl-icd-devel cmake curl unzip || microdnf install -y ocl-icd ocl-icd-devel cmake curl unzip || true)
