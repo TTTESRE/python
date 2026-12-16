@@ -7,7 +7,7 @@ name = "opencl-ocl"
 version = "0.1.1"
 description = "OpenCL acceleration for PyTorch neural network operations via libtorch tensors"
 readme = "README"
-license = "MIT"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [
     {name = "tttesre", email = "ttes2@proton.me"},
@@ -45,20 +45,10 @@ skip = "pp* *-musllinux_*"
 manylinux-x86_64-image = "manylinux2014"
 before-all = """
 dnf install -y ocl-icd ocl-icd-devel cmake curl unzip || yum install -y ocl-icd ocl-icd-devel cmake curl unzip || microdnf install -y ocl-icd ocl-icd-devel cmake curl unzip || true
-if [ ! -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake ]; then
-  curl -L --fail --retry 3 -o /tmp/libtorch.zip "https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
-  rm -rf /project/libtorch /tmp/libtorch-extract
-  mkdir -p /tmp/libtorch-extract
-  unzip -q -o /tmp/libtorch.zip -d /tmp/libtorch-extract || python3 -m zipfile -e /tmp/libtorch.zip /tmp/libtorch-extract
-  cp -a /tmp/libtorch-extract/libtorch /project/libtorch
-fi
-test -f /project/libtorch/share/cmake/Torch/TorchConfig.cmake
 """
 before-build = """
 pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
 pip install pybind11 cmake ninja
-export LIBTORCH=/project/libtorch
-test -f "$LIBTORCH/share/cmake/Torch/TorchConfig.cmake"
 python setup_ocl.py
 """
 
